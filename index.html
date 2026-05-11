@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Menu Ingredient Cost & Price Calculator</title>
+  <style>
+    :root{
+      --bg:#f7f7f4; --card:#ffffff; --text:#1f2933; --muted:#667085;
+      --border:#e5e7eb; --accent:#9b1c1c; --accent-dark:#7f1515;
+      --good:#166534; --warn:#b45309; --shadow:0 10px 28px rgba(15,23,42,.08);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+      background:linear-gradient(135deg,#fbfaf7,#f1f2ed); color:var(--text); padding:24px;
+    }
+    .wrap{max-width:1280px;margin:0 auto}
+    .hero{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;margin-bottom:22px}
+    h1{margin:0;font-size:clamp(28px,4vw,44px);letter-spacing:-.04em}
+    .subtitle{color:var(--muted);margin:8px 0 0;font-size:16px;line-height:1.45}
+    .badge{background:#fff;border:1px solid var(--border);border-radius:999px;padding:10px 14px;box-shadow:var(--shadow);white-space:nowrap;color:var(--accent);font-weight:800}
+    .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:20px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+    .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+    h2{font-size:20px;margin:0}
+    label{display:block;font-size:13px;font-weight:800;color:#344054;margin-bottom:7px}
+    input,select{width:100%;border:1px solid var(--border);border-radius:12px;padding:12px 13px;font-size:16px;outline:none;background:white}
+    input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(155,28,28,.1)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .full{margin-bottom:14px}
+    .ingredients{display:flex;flex-direction:column;gap:10px}
+    .ingredient-row{
+      display:grid;grid-template-columns:1.5fr .75fr .9fr .75fr 44px;gap:8px;align-items:end;
+      background:#fafafa;border:1px solid var(--border);border-radius:15px;padding:10px;
+    }
+    .custom-unit{margin-top:6px;display:none}
+    .ingredient-row .line-total{font-weight:900;padding:12px 6px;text-align:right}
+    .results,.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+    .summary{grid-template-columns:repeat(4,1fr);margin-bottom:14px}
+    .metric{background:#fafafa;border:1px solid var(--border);border-radius:15px;padding:15px}
+    .metric small{display:block;color:var(--muted);font-weight:800;margin-bottom:6px}
+    .metric strong{font-size:24px;letter-spacing:-.03em}
+    .summary .metric strong{font-size:20px}
+    .profit strong{color:var(--good)} .warn strong{color:var(--warn)}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+    button{border:0;border-radius:13px;padding:12px 15px;font-weight:900;cursor:pointer;font-size:14px}
+    .primary{background:var(--accent);color:white}.primary:hover{background:var(--accent-dark)}
+    .secondary{background:#f2f4f7;color:#344054}
+    .danger{background:#fee4e2;color:#912018}
+    .small-danger{background:#fff1f3;color:#b42318;border:1px solid #fecdd3;padding:9px 10px}
+    table{width:100%;border-collapse:collapse;overflow:hidden;border-radius:14px;font-size:14px}
+    th,td{padding:12px 10px;border-bottom:1px solid var(--border);text-align:right;vertical-align:middle}
+    th:first-child,td:first-child{text-align:left}
+    th{font-size:12px;text-transform:uppercase;color:var(--muted);background:#fafafa;letter-spacing:.03em}
+    tr:hover td{background:#fcfcfb}
+    .note{margin-top:12px;color:var(--muted);font-size:13px;line-height:1.45}
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;font-weight:900;font-size:12px;background:#fef3c7;color:#92400e}
+    .table-scroll{overflow-x:auto}
+    details{margin-top:8px}
+    summary{cursor:pointer;color:var(--accent);font-weight:800}
+    .ingredients-detail{margin-top:8px;color:#475467;text-align:left;font-size:13px;line-height:1.5}
+    .category-row td{
+      background:#fff7ed !important;
+      color:#7c2d12;
+      font-weight:900;
+      text-align:left !important;
+      font-size:15px;
+      border-top:2px solid #fed7aa;
+    }
+    @media(max-width:980px){
+      body{padding:14px}.hero{display:block}.badge{display:inline-block;margin-top:14px}
+      .grid{grid-template-columns:1fr}.row,.results,.summary{grid-template-columns:1fr}
+      .ingredient-row{grid-template-columns:1fr 1fr}.ingredient-row .line-total{text-align:left}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>Menu Ingredient Cost & Price Calculator</h1>
+        <p class="subtitle">First break each menu item into ingredients, quantities, and unit costs. Then price the item using a markup multiplier and see profit, margin, and food cost percentage.</p>
+      </div>
+      <div class="badge">Ingredient Costing + Menu Pricing</div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="section-title">
+          <h2>Step 1 — Build the Item Cost</h2>
+          <span class="pill">Ingredients → Total Cost</span>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="itemName">Menu Item Name</label>
+            <input id="itemName" type="text" placeholder="Example: Spaghetti alla Norma">
+          </div>
+          <div>
+            <label for="category">Menu Category</label>
+            <select id="category">
+              <option>Appetizers</option>
+              <option>Salads</option>
+              <option>Seafood</option>
+              <option>Homemade Pasta</option>
+              <option>Meat</option>
+              <option>Fish</option>
+              <option>Special</option>
+              <option>Dessert</option>
+              <option>Beverage</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ingredients" id="ingredients"></div>
+
+        <div class="actions">
+          <button class="secondary" onclick="addIngredient()">Add Ingredient</button>
+        </div>
+
+        <div class="results">
+          <div class="metric warn">
+            <small>Total Ingredient Cost</small>
+            <strong id="totalCost">$0.00</strong>
+          </div>
+          <div class="metric">
+            <small>Ingredient Count</small>
+            <strong id="ingredientCount">0</strong>
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:24px">
+          <h2>Step 2 — Generate Menu Price</h2>
+          <span class="pill">Cost × Markup</span>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="multiplier">Markup Multiplier</label>
+            <input id="multiplier" type="number" min="0" step="0.1" value="3.5">
+          </div>
+          <div>
+            <label for="rounding">Price Rounding</label>
+            <select id="rounding">
+              <option value="none">No rounding</option>
+              <option value=".00">Round to whole dollar</option>
+              <option value=".50">Round to nearest .50</option>
+              <option value=".95" selected>End in .95</option>
+              <option value=".99">End in .99</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="qty">Expected Quantity Sold</label>
+            <input id="qty" type="number" min="1" step="1" value="1">
+          </div>
+          <div>
+            <label for="manualPrice">Optional Manual Menu Price ($)</label>
+            <input id="manualPrice" type="number" min="0" step="0.01" placeholder="Leave blank to use suggested price">
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="metric">
+            <small>Suggested Menu Price</small>
+            <strong id="suggestedPrice">$0.00</strong>
+          </div>
+          <div class="metric">
+            <small>Final Menu Price</small>
+            <strong id="finalPrice">$0.00</strong>
+          </div>
+          <div class="metric profit">
+            <small>Profit Per Item</small>
+            <strong id="profit">$0.00</strong>
+          </div>
+          <div class="metric warn">
+            <small>Food Cost %</small>
+            <strong id="foodCostPct">0%</strong>
+          </div>
+          <div class="metric profit">
+            <small>Total Profit</small>
+            <strong id="totalProfit">$0.00</strong>
+          </div>
+          <div class="metric profit">
+            <small>Gross Margin %</small>
+            <strong id="marginPct">0%</strong>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" onclick="addMenuItem()">Add Menu Item</button>
+          <button class="secondary" onclick="resetForm()">Reset Current Item</button>
+        </div>
+
+        <p class="note">
+          Unit Cost means the cost of one unit you are using in the recipe. Example: if mozzarella costs $0.20 per ounce and you use 4 ounces, enter quantity 4 and unit cost 0.20.
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <h2>Saved Menu Items</h2>
+          <div class="actions" style="margin:0">
+            <button class="secondary" onclick="downloadData()">Download Data</button>
+            <button class="secondary" onclick="document.getElementById('uploadData').click()">Upload Data</button>
+            <button class="secondary" onclick="exportCSV()">Export CSV</button>
+            <button class="danger" onclick="clearItems()">Clear</button>
+            <input id="uploadData" type="file" accept=".json,application/json" style="display:none" onchange="uploadDataFile(event)">
+          </div>
+        </div>
+
+        <div class="summary">
+          <div class="metric"><small>Total Items</small><strong id="totalItems">0</strong></div>
+          <div class="metric"><small>Avg Price</small><strong id="avgPrice">$0.00</strong></div>
+          <div class="metric profit"><small>Avg Profit</small><strong id="avgProfit">$0.00</strong></div>
+          <div class="metric warn"><small>Avg Food Cost</small><strong id="avgFoodCost">0%</strong></div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th><th>Cost</th><th>Markup</th><th>Price</th><th>Profit</th>
+                <th>Food Cost %</th><th>Qty</th><th>Total Profit</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+        <p class="note">Saved items are stored automatically in this browser using local storage.</p>
+      </section>
+    </div>
+  </div>
+
+<script>
+  const UNIT_OPTIONS = [
+    "portion","each","oz","lb","gram","kg","ml","liter","fl oz","cup","tbsp","tsp",
+    "slice","piece","bottle","can","case","bag","box","tray","quart","gallon","Custom"
+  ];
+
+  const MENU_CATEGORIES = [
+    "Appetizers","Salads","Seafood","Homemade Pasta","Meat","Fish","Special","Dessert","Beverage"
+  ];
+
+  let ingredients = [
+    {name:"Pasta", qty:1, unit:"portion", customUnit:"", unitCost:1.25},
+    {name:"Sauce", qty:1, unit:"portion", customUnit:"", unitCost:2.50},
+    {name:"Cheese", qty:1, unit:"portion", customUnit:"", unitCost:0.75}
+  ];
+  let items = JSON.parse(localStorage.getItem("menuIngredientPricingItems") || "[]");
+
+  const money = n => "$" + Number(n || 0).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+  const pct = n => Number(n || 0).toFixed(1) + "%";
+
+  function escapeHTML(str){
+    return String(str).replace(/[&<>"']/g, s => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[s]));
+  }
+
+  function unitLabel(ing){
+    return ing.unit === "Custom" ? (ing.customUnit || "custom") : (ing.unit || "");
+  }
+
+  function unitOptionsHTML(selected){
+    return UNIT_OPTIONS.map(u => `<option value="${escapeHTML(u)}" ${u === selected ? "selected" : ""}>${escapeHTML(u)}</option>`).join("");
+  }
+
+  function roundPrice(raw){
+    const mode = document.getElementById("rounding").value;
+    if(mode === "none") return raw;
+    if(mode === ".00") return Math.round(raw);
+    if(mode === ".50") return Math.round(raw * 2) / 2;
+    if(mode === ".95") return Math.max(0.95, Math.floor(raw) + 0.95);
+    if(mode === ".99") return Math.max(0.99, Math.floor(raw) + 0.99);
+    return raw;
+  }
+
+  function lineTotal(i){
+    return (parseFloat(i.qty)||0) * (parseFloat(i.unitCost)||0);
+  }
+
+  function renderIngredients(){
+    const box = document.getElementById("ingredients");
+    box.innerHTML = "";
+    ingredients.forEach((ing, index) => {
+      if(!ing.unit) ing.unit = "portion";
+      if(ing.customUnit === undefined) ing.customUnit = "";
+
+      const row = document.createElement("div");
+      row.className = "ingredient-row";
+      row.dataset.index = index;
+      row.innerHTML = `
+        <div>
+          <label>Ingredient</label>
+          <input value="${escapeHTML(ing.name)}" oninput="updateIngredientValue(${index}, 'name', this.value)" placeholder="Ingredient name">
+        </div>
+        <div>
+          <label>Qty Used</label>
+          <input type="number" min="0" step="0.01" value="${ing.qty}" oninput="updateIngredientValue(${index}, 'qty', this.value)">
+        </div>
+        <div>
+          <label>Unit</label>
+          <select onchange="updateIngredientValue(${index}, 'unit', this.value); toggleCustomUnit(${index})">
+            ${unitOptionsHTML(ing.unit)}
+          </select>
+          <input class="custom-unit" id="customUnit-${index}" value="${escapeHTML(ing.customUnit || "")}" placeholder="Custom unit" oninput="updateIngredientValue(${index}, 'customUnit', this.value)">
+        </div>
+        <div>
+          <label>Unit Cost $</label>
+          <input type="number" min="0" step="0.01" value="${ing.unitCost}" oninput="updateIngredientValue(${index}, 'unitCost', this.value)">
+        </div>
+        <div>
+          <label>Total</label>
+          <div class="line-total" id="lineTotal-${index}">${money(lineTotal(ing))}</div>
+        </div>
+        <button class="small-danger" onclick="removeIngredient(${index})">×</button>
+      `;
+      box.appendChild(row);
+      toggleCustomUnit(index);
+    });
+    calc();
+  }
+
+  function toggleCustomUnit(index){
+    const input = document.getElementById(`customUnit-${index}`);
+    if(input) input.style.display = ingredients[index].unit === "Custom" ? "block" : "none";
+  }
+
+  function updateIngredientValue(index, field, value){
+    ingredients[index][field] = field === "qty" || field === "unitCost" ? parseFloat(value) || 0 : value;
+    const lineTotalBox = document.getElementById(`lineTotal-${index}`);
+    if(lineTotalBox) lineTotalBox.textContent = money(lineTotal(ingredients[index]));
+    if(field === "unit") toggleCustomUnit(index);
+    calc();
+  }
+
+  function addIngredient(){
+    ingredients.push({name:"", qty:1, unit:"portion", customUnit:"", unitCost:0});
+    renderIngredients();
+  }
+
+  function removeIngredient(index){
+    ingredients.splice(index, 1);
+    renderIngredients();
+  }
+
+  function calc(){
+    const totalCost = ingredients.reduce((s,i)=>s+lineTotal(i),0);
+    const multiplier = parseFloat(document.getElementById("multiplier").value) || 0;
+    const qty = parseInt(document.getElementById("qty").value) || 1;
+    const manual = parseFloat(document.getElementById("manualPrice").value);
+    const suggested = roundPrice(totalCost * multiplier);
+    const finalPrice = !isNaN(manual) && manual > 0 ? manual : suggested;
+    const profit = finalPrice - totalCost;
+    const foodCostPct = finalPrice > 0 ? (totalCost / finalPrice) * 100 : 0;
+    const marginPct = finalPrice > 0 ? (profit / finalPrice) * 100 : 0;
+    const totalProfit = profit * qty;
+
+    document.getElementById("totalCost").textContent = money(totalCost);
+    document.getElementById("ingredientCount").textContent = ingredients.length;
+    document.getElementById("suggestedPrice").textContent = money(suggested);
+    document.getElementById("finalPrice").textContent = money(finalPrice);
+    document.getElementById("profit").textContent = money(profit);
+    document.getElementById("foodCostPct").textContent = pct(foodCostPct);
+    document.getElementById("marginPct").textContent = pct(marginPct);
+    document.getElementById("totalProfit").textContent = money(totalProfit);
+
+    return {totalCost, multiplier, qty, suggested, finalPrice, profit, foodCostPct, marginPct, totalProfit};
+  }
+
+  function addMenuItem(){
+    const name = document.getElementById("itemName").value.trim() || "Unnamed Item";
+    const category = document.getElementById("category").value || "Special";
+    const data = calc();
+    items.push({
+      id: Date.now(),
+      name,
+      category,
+      ingredients: JSON.parse(JSON.stringify(ingredients)),
+      ...data
+    });
+    saveRender();
+  }
+
+  function resetForm(){
+    document.getElementById("itemName").value = "";
+    document.getElementById("category").value = "Appetizers";
+    document.getElementById("multiplier").value = "3.5";
+    document.getElementById("qty").value = "1";
+    document.getElementById("manualPrice").value = "";
+    document.getElementById("rounding").value = ".95";
+    ingredients = [{name:"", qty:1, unit:"portion", customUnit:"", unitCost:0}];
+    renderIngredients();
+  }
+
+  function deleteItem(id){
+    items = items.filter(i => i.id !== id);
+    saveRender();
+  }
+
+  function clearItems(){
+    if(confirm("Clear all saved menu items?")){
+      items = [];
+      saveRender();
+    }
+  }
+
+  function saveRender(){
+    localStorage.setItem("menuIngredientPricingItems", JSON.stringify(items));
+    renderItems();
+  }
+
+  function itemRowHTML(i){
+    const ingredientsList = (i.ingredients || []).map(ing => 
+      `${escapeHTML(ing.name || "Ingredient")}: ${ing.qty} ${escapeHTML(unitLabel(ing))} × ${money(ing.unitCost)} = ${money((ing.qty||0)*(ing.unitCost||0))}`
+    ).join("<br>");
+
+    return `
+      <td>
+        <strong>${escapeHTML(i.name)}</strong>
+        <details>
+          <summary>Ingredients</summary>
+          <div class="ingredients-detail">${ingredientsList}</div>
+        </details>
+      </td>
+      <td>${money(i.totalCost)}</td>
+      <td>${Number(i.multiplier).toFixed(2)}x</td>
+      <td><strong>${money(i.finalPrice)}</strong></td>
+      <td>${money(i.profit)}</td>
+      <td>${pct(i.foodCostPct)}</td>
+      <td>${i.qty}</td>
+      <td><strong>${money(i.totalProfit)}</strong></td>
+      <td><button class="small-danger" onclick="deleteItem(${i.id})">Delete</button></td>
+    `;
+  }
+
+  function renderItems(){
+    const body = document.getElementById("itemsBody");
+    body.innerHTML = "";
+
+    const normalizedItems = items.map(item => ({
+      category: "Special",
+      ...item,
+      ingredients: (item.ingredients || []).map(ing => ({
+        name:"",
+        qty:1,
+        unit:"portion",
+        customUnit:"",
+        unitCost:0,
+        ...ing
+      }))
+    }));
+
+    MENU_CATEGORIES.forEach(category => {
+      const categoryItems = normalizedItems.filter(i => i.category === category);
+      if(categoryItems.length === 0) return;
+
+      const categoryRow = document.createElement("tr");
+      categoryRow.className = "category-row";
+      categoryRow.innerHTML = `<td colspan="9">${category} <span style="font-weight:700;color:#9a3412;">(${categoryItems.length})</span></td>`;
+      body.appendChild(categoryRow);
+
+      categoryItems.forEach(i => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = itemRowHTML(i);
+        body.appendChild(tr);
+      });
+    });
+
+    const uncategorizedItems = normalizedItems.filter(i => !MENU_CATEGORIES.includes(i.category));
+    if(uncategorizedItems.length){
+      const categoryRow = document.createElement("tr");
+      categoryRow.className = "category-row";
+      categoryRow.innerHTML = `<td colspan="9">Other <span style="font-weight:700;color:#9a3412;">(${uncategorizedItems.length})</span></td>`;
+      body.appendChild(categoryRow);
+
+      uncategorizedItems.forEach(i => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = itemRowHTML(i);
+        body.appendChild(tr);
+      });
+    }
+
+    const totalItems = normalizedItems.length;
+    const avgPrice = totalItems ? normalizedItems.reduce((s,i)=>s+i.finalPrice,0)/totalItems : 0;
+    const avgProfit = totalItems ? normalizedItems.reduce((s,i)=>s+i.profit,0)/totalItems : 0;
+    const avgFoodCost = totalItems ? normalizedItems.reduce((s,i)=>s+i.foodCostPct,0)/totalItems : 0;
+
+    document.getElementById("totalItems").textContent = totalItems;
+    document.getElementById("avgPrice").textContent = money(avgPrice);
+    document.getElementById("avgProfit").textContent = money(avgProfit);
+    document.getElementById("avgFoodCost").textContent = pct(avgFoodCost);
+  }
+
+  function downloadData(){
+    const payload = {
+      app: "Menu Ingredient Cost & Price Calculator",
+      version: "1.3",
+      exportedAt: new Date().toISOString(),
+      currentDraft: {
+        itemName: document.getElementById("itemName").value,
+        category: document.getElementById("category").value,
+        multiplier: document.getElementById("multiplier").value,
+        rounding: document.getElementById("rounding").value,
+        qty: document.getElementById("qty").value,
+        manualPrice: document.getElementById("manualPrice").value,
+        ingredients
+      },
+      savedItems: items
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "menu-pricing-data.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function uploadDataFile(event){
+    const file = event.target.files[0];
+    if(!file) return;
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      try{
+        const data = JSON.parse(e.target.result);
+
+        if(Array.isArray(data.savedItems)) items = data.savedItems;
+        else if(Array.isArray(data.items)) items = data.items;
+        else throw new Error("No saved menu items found.");
+
+        if(data.currentDraft){
+          document.getElementById("itemName").value = data.currentDraft.itemName || "";
+          document.getElementById("category").value = data.currentDraft.category || "Appetizers";
+          document.getElementById("multiplier").value = data.currentDraft.multiplier || "3.5";
+          document.getElementById("rounding").value = data.currentDraft.rounding || ".95";
+          document.getElementById("qty").value = data.currentDraft.qty || "1";
+          document.getElementById("manualPrice").value = data.currentDraft.manualPrice || "";
+          ingredients = Array.isArray(data.currentDraft.ingredients) ? data.currentDraft.ingredients : ingredients;
+        }
+
+        ingredients = ingredients.map(ing => ({
+          name:"",
+          qty:1,
+          unit:"portion",
+          customUnit:"",
+          unitCost:0,
+          ...ing
+        }));
+
+        items = items.map(item => ({
+          category: "Special",
+          ...item,
+          ingredients: (item.ingredients || []).map(ing => ({
+            name:"",
+            qty:1,
+            unit:"portion",
+            customUnit:"",
+            unitCost:0,
+            ...ing
+          }))
+        }));
+
+        localStorage.setItem("menuIngredientPricingItems", JSON.stringify(items));
+        renderIngredients();
+        renderItems();
+        alert("Data uploaded successfully.");
+      }catch(err){
+        alert("Could not upload this file. Please use a JSON file exported from this app.");
+      }
+      event.target.value = "";
+    };
+    reader.readAsText(file);
+  }
+
+  function exportCSV(){
+    const header = ["Category","Item","Ingredient Breakdown","Total Cost","Markup Multiplier","Suggested Price","Final Price","Profit Per Item","Food Cost %","Gross Margin %","Qty","Total Profit"];
+    const rows = items.map(i => [
+      i.category || "Special",
+      i.name,
+      (i.ingredients || []).map(ing => `${ing.name}: ${ing.qty} ${unitLabel(ing)} x $${ing.unitCost}`).join(" | "),
+      i.totalCost, i.multiplier, i.suggested, i.finalPrice, i.profit, i.foodCostPct, i.marginPct, i.qty, i.totalProfit
+    ]);
+    const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replaceAll('"','""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "menu-ingredient-cost-pricing.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  ["multiplier","qty","rounding","manualPrice"].forEach(id => {
+    document.getElementById(id).addEventListener("input", calc);
+    document.getElementById(id).addEventListener("change", calc);
+  });
+
+  renderIngredients();
+  renderItems();
+</script>
+</body>
+</html>
